@@ -154,8 +154,8 @@ Optional sets, layered on top of the buildinfo (alphabetical order):
 | `00-target.config` | target/subtarget/device, rootfs type and its size |
 | `10-network.config` | dnsmasq/firewall4, tools, MediaTek offload (PPE/HNAT) |
 | `20-storage.config` | USB 3.0, file systems (ext4/vfat/f2fs/ntfs/exfat), mount-utils |
-| `30-vpn.config` | OpenVPN, WireGuard, Tailscale, ZeroTier + their LuCI protocols |
-| `40-luci.config` | LuCI and modules (including the Russian language) |
+| `30-vpn.config` | OpenVPN, WireGuard, Tailscale, ZeroTier + their LuCI protocols; the VPN kernel modules: PPP/PPTP/L2TP, the IPsec (XFRM) stack, CryptoAPI transformations, GRE/IPIP/SIT tunnels, `tun` |
+| `40-luci.config` | LuCI and its modules; the Russian UI through `CONFIG_LUCI_LANG_ru` |
 | `50-services.config` | chrony, AdGuardHome, SmartDNS, mwan3, SQM, utilities |
 
 ### `config/runtime/<variant>/`

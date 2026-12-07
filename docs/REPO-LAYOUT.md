@@ -151,8 +151,8 @@ pending kernel/940-...    # патч копируется в target/linux/generi
 | `00-target.config` | target/subtarget/device, тип rootfs и его размер |
 | `10-network.config` | dnsmasq/firewall4, инструменты, offload MediaTek (PPE/HNAT) |
 | `20-storage.config` | USB 3.0, файловые системы (ext4/vfat/f2fs/ntfs/exfat), mount-utils |
-| `30-vpn.config` | OpenVPN, WireGuard, Tailscale, ZeroTier + их LuCI-протоколы |
-| `40-luci.config` | LuCI и модули (в т.ч. русский язык) |
+| `30-vpn.config` | OpenVPN, WireGuard, Tailscale, ZeroTier + их LuCI-протоколы; kernel-модули VPN: PPP/PPTP/L2TP, стек IPsec (XFRM), CryptoAPI-преобразования, GRE/IPIP/SIT-туннели, `tun` |
+| `40-luci.config` | LuCI и модули; русский язык интерфейса через `CONFIG_LUCI_LANG_ru` |
 | `50-services.config` | chrony, AdGuardHome, SmartDNS, mwan3, SQM, утилиты |
 
 ### `config/runtime/<variant>/`
