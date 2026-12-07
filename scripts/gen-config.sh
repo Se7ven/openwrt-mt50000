@@ -60,6 +60,34 @@ need_cmd make python3
 
 log "generating .config (flavour=${FLAVOUR}, profile=${PROFILE}, switch=${SWITCH_DRIVER})"
 
+# ---------------------------------------------------------------------------
+# 0. seed the target selection into .config
+#
+# The device has to be selected *before* the first "make defconfig": the
+# packages of a device (DEVICE_PACKAGES) reach the configuration through the
+# "default DEFAULT_<package>" option of the selected profile, and kconfig does
+# not apply such a default to a symbol that already has an explicit value in
+# .config. Starting from an empty .config (a fresh checkout, as in CI) the
+# first resolution picks the default profile of the subtarget instead, and the
+# "is not set" values it writes for the packages that no fragment asks for
+# survive the final resolution: the image is then silently missing them (that
+# is how kmod-phy-mediatek-2p5g and mt7987-2p5g-phy-firmware - the driver and
+# the firmware of the built-in 2.5G PHY of the WAN port - disappeared).
+#
+# The seeded symbols use the current upstream naming. If a tree names them
+# differently, the seeding is harmless (unknown symbols are dropped with a
+# warning) and the detection below selects the device anyway.
+# ---------------------------------------------------------------------------
+if ! grep -qs "^CONFIG_TARGET_mediatek_filogic=y" .config; then
+	log "seeding the MT5000 selection into .config"
+	touch .config
+	{
+		echo "CONFIG_TARGET_mediatek=y"
+		echo "CONFIG_TARGET_mediatek_filogic=y"
+		echo "CONFIG_TARGET_mediatek_filogic_DEVICE_${DEVICE_ID}=y"
+	} >> .config
+fi
+
 # 1. base configuration ---------------------------------------------------
 log "make defconfig (base)"
 make defconfig >/dev/null
@@ -204,6 +232,48 @@ if [ -z "${SELECTED}" ]; then
 	die "check the image patch and the buildinfo"
 fi
 log "device selected: ${SELECTED}"
+
+# --- sanity check: the hardware packages must be in the image ---------------
+#
+# A package that is dropped by "make defconfig" does not fail the build, it
+# only produces an image without a feature. The packages that make the device
+# unusable when they are missing are therefore checked explicitly: the WAN port
+# of the MT5000 is the built-in 2.5G PHY of the SoC, and without the driver and
+# its firmware there is no link on eth1 at all.
+REQUIRED_PACKAGES="kmod-phy-mediatek-2p5g mt7987-2p5g-phy-firmware"
+MISSING=""
+for pkg in ${REQUIRED_PACKAGES}; do
+	grep -qE "^CONFIG_PACKAGE_${pkg}=[ym]" .config || MISSING="${MISSING} ${pkg}"
+done
+if [ -n "${MISSING}" ]; then
+	err "required packages are not selected in .config:${MISSING}"
+	err "they were dropped by 'make defconfig' (unsatisfied dependency or a renamed package)"
+	die "the image would be unusable, check the buildinfo and the device definition"
+fi
+log "required packages selected: ${REQUIRED_PACKAGES}"
+
+# A package that a layer of our configuration asks for must not vanish
+# silently. Only the packages that are known to this tree are checked: the ones
+# of a feed that is not installed (or of a package that upstream renamed) are
+# not known to the generated Kconfig, and "make defconfig" already warns about
+# them.
+DROPPED=""
+KCONFIG_ALL="$(mktemp)"
+cat "${TREE}/tmp/.config-package.in" "${TREE}/tmp/.config-target.in" > "${KCONFIG_ALL}" 2>/dev/null || true
+if [ -s "${KCONFIG_ALL}" ]; then
+	for pkg in $(grep -h '^CONFIG_PACKAGE_[A-Za-z0-9._+-]*=y$' "${MERGE_LIST[@]}" 2>/dev/null \
+		| sed -e 's/^CONFIG_PACKAGE_//' -e 's/=y$//' | sort -u); do
+		pkg_re="${pkg//./\\.}"
+		pkg_re="${pkg_re//+/\+}"
+		grep -qE "^[[:space:]]*config PACKAGE_${pkg_re}\$" "${KCONFIG_ALL}" || continue
+		grep -qE "^CONFIG_PACKAGE_${pkg_re}=[ym]" .config || DROPPED="${DROPPED} ${pkg}"
+	done
+fi
+rm -f "${KCONFIG_ALL}"
+if [ -n "${DROPPED}" ]; then
+	warn "packages that the configuration asks for but that are not selected:${DROPPED}"
+	warn "(unsatisfied dependency or a renamed package - see docs/en/BUILD.md, section 7)"
+fi
 
 log "configuration generated:"
 grep -E "^CONFIG_TARGET_mediatek|^CONFIG_TARGET_ROOTFS|^CONFIG_PACKAGE_(kmod-rtl8366ub|glinet-mt5000)" .config | sed 's/^/    /'

@@ -67,7 +67,8 @@ rm -rf build/openwrt/.config                         # сбросить конф
      (сейчас 6.18). При несовпадении в строгом режиме сборка падает с понятным сообщением.
 3. **runtime** — добавляет пакет `glinet-mt5000-defaults` с дефолтами GL.iNet.
 4. **feeds** — `scripts/feeds update -a && scripts/feeds install -a`.
-5. **config** — `scripts/gen-config.sh`: `make defconfig` + merge buildinfo/фрагментов + `make defconfig`.
+5. **config** — `scripts/gen-config.sh`: `make defconfig` + merge buildinfo/фрагментов + `make defconfig` + проверка, что
+обязательные пакеты устройства уцелели (см. §4.1).
 6. **build** — `make download -jN` и `make -jN V=s`.
 7. **artifacts** — `scripts/collect-artifacts.sh` складывает образы в `<workdir>/out/`.
 
@@ -87,6 +88,18 @@ config/fragments/*.config                     # опциональное (алф
 Неизвестные символы (например, `luci-app-openvpn` в новом LuCI, где его переименовали
 в `luci-proto-openvpn`) игнорируются с предупреждением — поэтому в фрагментах оставлены
 оба варианта написания.
+
+Устройство должно быть выбрано в `.config` **до первого** `make defconfig` (`gen-config.sh`
+записывает выбор сам): пакеты устройства (`DEVICE_PACKAGES`) попадают в конфигурацию через
+опцию `default DEFAULT_<package>` выбранного профиля, а kconfig не применяет такой default
+к символу, у которого в `.config` уже есть явное значение. При пустом `.config`
+(свежий checkout, как в CI) первое разрешение выбирает другой профиль, и записанные им
+значения «is not set» переживают финальное разрешение - образ молча теряет эти пакеты;
+именно так однажды исчезли драйвер и прошивка встроенного 2.5G PHY WAN-порта. Поэтому
+скрипт проверяет результат разрешения: пакеты, без которых устройство не работает
+(`kmod-phy-mediatek-2p5g`, `mt7987-2p5g-phy-firmware`), обязаны остаться выбранными, иначе
+сборка прерывается; пакеты, которые этот tree знает, но которые всё равно отброшены,
+выводятся как предупреждение.
 
 ### 4.2 Свой набор пакетов
 
@@ -253,3 +266,4 @@ cd /path/to/openwrt && make defconfig && \
 | `No targets specified and no makefile found` (в `build_dir/...//.built`) | `PKG_NAME`/`PKG_VERSION` должны быть заданы **до** `include $(INCLUDE_DIR)/package.mk`: `include/package.mk` вычисляет `PKG_BUILD_DIR` в момент включения. Пакет без исходников также должен объявлять пустой `Build/Compile` и `Build/Prepare` (как `package/base-files`) |
 | `label '...' defined but not used [-Werror=unused-label]` | в kernel-патче осталась метка, на которую никто не переходит — перегенерируйте патч (`tools/regen-kernel-patches.sh`) |
 | `CMake Error: File .../build_dir/hostpkg/libubox-<date>/ubox.pc.in does not exist` (падает `ERROR: package/libs/libubox [host] failed to build`) | временная поломка upstream, к нашему репозиторию отношения не имеет: в libubox `8d82a5f` (2026-11-27) в `CMakeLists.txt` остался `CONFIGURE_FILE(ubox.pc.in ...)`, хотя файл уже переименовали в `libubox.pc.in`. Починено в libubox `1844187`, в main OpenWrt — с 2026-11-27 13:23 UTC: достаточно перезапустить сборку, head подтянется. Если нужна воспроизводимость — запустите workflow с `ref` на заведомо рабочий коммит |
+| WAN не поднимается: линка нет, `ip link`/`ethtool eth1` показывают `NO-CARRIER` | WAN этого устройства - встроенный 2.5G PHY SoC (`gmac1` -> `phy15` в DTS), ему нужны `kmod-phy-mediatek-2p5g` и `mt7987-2p5g-phy-firmware` (файлы `/lib/firmware/mediatek/mt7987/i2p5ge-phy-*.bin`), без них PHY не инициализируется. Проверить в образе: `opkg list-installed | grep 2p5g` и `ls /lib/firmware/mediatek`. Пакеты закреплены в `config/buildinfo/*.config.buildinfo`; `gen-config.sh` выбирает устройство до первого `make defconfig` и проверяет эти пакеты в конце (см. §4.1). Если такой образ уже прошит: `opkg install kmod-phy-mediatek-2p5g mt7987-2p5g-phy-firmware` (нужен доступный feeds-репозиторий) либо перепрошить образ из сборки после исправления |

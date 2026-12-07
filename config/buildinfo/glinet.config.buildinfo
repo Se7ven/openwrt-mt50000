@@ -48,6 +48,19 @@ CONFIG_PACKAGE_blkid=y
 CONFIG_PACKAGE_block-mount=y
 CONFIG_PACKAGE_mkfs-f2fs=y
 
+# --- built-in 2.5G Ethernet PHY (the WAN port) -------------------------------
+#
+# The WAN port of the MT5000 is the 2.5G PHY of the SoC (gmac1 -> phy15 in the
+# DTS). Without this driver and its firmware the PHY is never initialised and
+# the WAN link does not come up at all.
+#
+# Both packages are also listed in DEVICE_PACKAGES of the device, but that only
+# works through the "default DEFAULT_<package>" mechanism of the selected
+# profile, and kconfig does not apply such a default to a symbol that already
+# has a value in .config - so the packages are selected explicitly here.
+CONFIG_PACKAGE_kmod-phy-mediatek-2p5g=y
+CONFIG_PACKAGE_mt7987-2p5g-phy-firmware=y
+
 # --- web interface ----------------------------------------------------------
 CONFIG_PACKAGE_luci=y
 CONFIG_PACKAGE_luci-ssl=y
