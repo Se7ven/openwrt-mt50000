@@ -156,7 +156,7 @@ Optional sets, layered on top of the buildinfo (alphabetical order):
 | `20-storage.config` | USB 3.0, file systems (ext4/vfat/f2fs/ntfs/exfat), mount-utils |
 | `30-vpn.config` | OpenVPN, WireGuard, Tailscale, ZeroTier + their LuCI protocols; the VPN kernel modules: PPP/PPTP/L2TP, the IPsec (XFRM) stack, CryptoAPI transformations, GRE/IPIP/SIT tunnels, `tun` |
 | `40-luci.config` | LuCI and its modules; the Russian UI through `CONFIG_LUCI_LANG_ru` |
-| `50-services.config` | chrony, AdGuardHome, SmartDNS, mwan3, SQM, utilities |
+| `50-services.config` | chrony, AdGuardHome, SmartDNS, SQM, utilities (mwan3 is deliberately not selected: it is missing from the package set of both the vanilla build and the GL.iNet branch) |
 
 ### `config/runtime/<variant>/`
 

@@ -153,7 +153,7 @@ pending kernel/940-...    # патч копируется в target/linux/generi
 | `20-storage.config` | USB 3.0, файловые системы (ext4/vfat/f2fs/ntfs/exfat), mount-utils |
 | `30-vpn.config` | OpenVPN, WireGuard, Tailscale, ZeroTier + их LuCI-протоколы; kernel-модули VPN: PPP/PPTP/L2TP, стек IPsec (XFRM), CryptoAPI-преобразования, GRE/IPIP/SIT-туннели, `tun` |
 | `40-luci.config` | LuCI и модули; русский язык интерфейса через `CONFIG_LUCI_LANG_ru` |
-| `50-services.config` | chrony, AdGuardHome, SmartDNS, mwan3, SQM, утилиты |
+| `50-services.config` | chrony, AdGuardHome, SmartDNS, SQM, утилиты (mwan3 намеренно не включён: его нет в составе пакетов ни в ванильной сборке, ни в ветке GL.iNet) |
 
 ### `config/runtime/<variant>/`
 
